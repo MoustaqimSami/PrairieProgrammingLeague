@@ -9,6 +9,8 @@
 # To run it by hand: GitHub → Actions → "Update leaderboard from Kattis" → Run workflow.
 #
 # Needs one repository secret, DATABASE_URL (the same value Vercel uses).
+# Optional secret ATTENDANCE_SHEET_ID: the attendance Google Sheet's id. With it, each run
+# first copies the sheet (attendance, and contest links) into the database.
 # Optional repository variable SCRAPER_USER_AGENT overrides the default bot name.
 name: Update leaderboard from Kattis
 
@@ -41,11 +43,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --workspace=server --include-workspace-root=false
-      - name: Scrape Kattis
+      - name: Apply database migrations
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          SCRAPER_USER_AGENT: ${{ vars.SCRAPER_USER_AGENT }}
-          ROUND: ${{ inputs.round }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
             echo "::error::Add the DATABASE_URL secret first (Settings → Secrets and variables → Actions)"
@@ -54,6 +54,19 @@ jobs:
           # Applies any new database migrations first (does nothing when up to date),
           # so a schema change is in place before the scraper uses it.
           npm run db:migrate -w server
+      - name: Copy the attendance sheet
+        # A problem reading the sheet shouldn't stop the scrape.
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ATTENDANCE_SHEET_ID: ${{ secrets.ATTENDANCE_SHEET_ID }}
+        run: npm run sheet:sync -w server
+      - name: Scrape Kattis
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SCRAPER_USER_AGENT: ${{ vars.SCRAPER_USER_AGENT }}
+          ROUND: ${{ inputs.round }}
+        run: |
           if [ -n "$ROUND" ]; then
             npm run scrape -w server -- --round "$ROUND"
           else

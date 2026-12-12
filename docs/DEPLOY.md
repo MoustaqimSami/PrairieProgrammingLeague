@@ -92,3 +92,18 @@ From then on it runs by itself. If a run fails, GitHub emails you, and the log s
 workflows in a repo with no commits for 60 days; if that happens, the Actions tab has an
 "Enable workflow" button.
 - Vercel's free Hobby plan is for non-commercial projects, which fits a student league.
+
+## Connecting the attendance sheet
+
+The leaderboard counts tickets, and in-person attendance comes from the coaches' Google Sheet.
+The scheduled GitHub job copies it into the database before each scrape (`npm run sheet:sync`).
+It reads the sheet the same way as anyone with the link, so no Google account setup is needed.
+
+1. Copy the sheet's id from its link: the long part between `/d/` and `/edit`.
+2. GitHub → the repo → Settings → Secrets and variables → Actions → New repository secret.
+   Name: `ATTENDANCE_SHEET_ID`, value: the id. (It's a secret because anyone with the id can read the sheet.)
+3. Actions → "Update leaderboard from Kattis" → Run workflow. The "Copy the attendance sheet"
+   step lists rows worth fixing, such as a Kattis ID that is an email address.
+
+The sheet is only read, never changed. A link in its "Contest Links" tab is saved for that month's
+contest; an empty cell leaves the saved link alone.
