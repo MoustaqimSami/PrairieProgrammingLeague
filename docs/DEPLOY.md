@@ -126,7 +126,7 @@ npm run admin:create -- --email you@example.com --name "Your Name"
 ```
 
 It prints a random password. Sign in at https://prairieprogrammingleague.com/admin/login,
-then change it under **Account**. Add other coaches under **Admins**: each gets a
+then change it under **Account**. Owners add other coaches under **Admins** (tick "Owner" to let them manage admins too); each gets a
 random first password to send them privately. Running `admin:create` again for the
 same email resets that admin's password, if someone gets locked out.
 
