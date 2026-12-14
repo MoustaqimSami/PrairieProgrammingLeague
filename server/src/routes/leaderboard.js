@@ -1,59 +1,44 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
+import { computeTickets } from '../tickets.js';
 
 export const leaderboardRouter = Router();
 
-// GET /api/leaderboard: season standings per person, from the in-person contests only
-// (upsolve standings are shown per round, see routes/rounds.js).
-//
-// Every member of a team gets the team's result for that contest. If we couldn't read a
-// team's members from Kattis, the team appears under its team name instead.
-//
-// Scoring rule (a placeholder until tickets replace it): most problems solved over the
-// season, ties broken by least total penalty time. To change the rule, change the SUM()s
-// and the ORDER BY below; the tables stay the same.
-leaderboardRouter.get('/', async (req, res) => {
-  const { rows } = await pool.query(`
-    WITH season AS (SELECT id FROM seasons ORDER BY starts_on DESC LIMIT 1),
-    entries AS (
-      SELECT 'p' || p.id AS key, p.name, t.kattis_name AS team,
-             r.number, res.rank, res.solved, res.penalty
-      FROM results res
-      JOIN rounds r ON r.id = res.round_id
-      JOIN teams t ON t.id = res.team_id
-      JOIN team_members tm ON tm.round_id = res.round_id AND tm.kind = res.kind
-                          AND tm.kattis_team_id = res.kattis_team_id
-      JOIN people p ON p.id = tm.person_id
-      WHERE r.season_id = (SELECT id FROM season) AND res.kind = 'contest'
-      UNION ALL
-      SELECT 't' || t.id, COALESCE(t.display_name, t.kattis_name), t.kattis_name,
-             r.number, res.rank, res.solved, res.penalty
-      FROM results res
-      JOIN rounds r ON r.id = res.round_id
-      JOIN teams t ON t.id = res.team_id
-      WHERE r.season_id = (SELECT id FROM season) AND res.kind = 'contest'
-        AND NOT EXISTS (SELECT 1 FROM team_members tm
-                        WHERE tm.round_id = res.round_id AND tm.kind = res.kind
-                          AND tm.kattis_team_id = res.kattis_team_id)
-    )
-    SELECT key, name,
-           SUM(solved)::int  AS solved,
-           SUM(penalty)::int AS penalty,
-           COUNT(*)::int     AS rounds_played,
-           json_object_agg(number, json_build_object(
-             'rank', rank, 'solved', solved, 'penalty', penalty, 'team', team
-           )) AS by_round
-    FROM entries
-    GROUP BY key, name
-    ORDER BY solved DESC, penalty ASC, lower(name)
-  `);
+const currentSeason = `(SELECT id FROM seasons ORDER BY starts_on DESC LIMIT 1)`;
 
-  // Standard competition ranking: tied people share a rank, and the next rank skips.
-  let rank = 0;
-  const ranked = rows.map((row, i) => {
-    const prev = rows[i - 1];
-    if (!prev || prev.solved !== row.solved || prev.penalty !== row.penalty) rank = i + 1;
-    return { rank, ...row };
-  });
-  res.json(ranked);
+// GET /api/leaderboard: everyone's prize-draw tickets for the season, most first.
+// Results come from Kattis (in-person and upsolve contests), attendance from the coaches'
+// sheet (copied by `npm run sheet:sync`). The ticket rules live in ../tickets.js.
+leaderboardRouter.get('/', async (req, res) => {
+  const { rows: results } = await pool.query(`
+    SELECT r.number AS round, res.kind, res.team_id AS "teamId", t.kattis_name AS team, res.solved,
+           COALESCE((SELECT json_agg(json_build_object('id', p.id, 'username', p.kattis_username, 'name', p.name))
+                     FROM team_members tm JOIN people p ON p.id = tm.person_id
+                     WHERE tm.round_id = res.round_id AND tm.kind = res.kind
+                       AND tm.kattis_team_id = res.kattis_team_id), '[]') AS members
+    FROM results res
+    JOIN rounds r ON r.id = res.round_id
+    JOIN teams t ON t.id = res.team_id
+    WHERE r.season_id = ${currentSeason}
+  `);
+  res.json(computeTickets(results, await roster()));
 });
+
+// The attendance sheet's people, with the contests they attended in person.
+async function roster() {
+  try {
+    const { rows } = await pool.query(`
+      SELECT ro.id, ro.name, ro.university, ro.kattis_id AS "kattisId",
+             COALESCE(array_agg(r.number) FILTER (WHERE r.id IS NOT NULL), '{}') AS attended
+      FROM roster ro
+      LEFT JOIN attendance a ON a.roster_id = ro.id
+      LEFT JOIN rounds r ON r.id = a.round_id AND r.season_id = ${currentSeason}
+      GROUP BY ro.id
+    `);
+    return rows;
+  } catch (err) {
+    // The roster tables arrive with a migration; until it runs, count results only.
+    if (err.code === '42P01') return [];
+    throw err;
+  }
+}

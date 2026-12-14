@@ -9,7 +9,8 @@ import { formatDate, formatTime } from '../format.js';
 // Shows season standings by default, or one round's standings with ?round=<id>
 // (add &kind=upsolve for that round's upsolve contest).
 // Until any results exist, it shows a countdown to the next contest instead.
-// Results come from Kattis: a scheduled job copies the standings every 10 to 30 minutes.
+// Season view: everyone's prize-draw tickets (see server/src/tickets.js). Results come from
+// Kattis and attendance from the coaches' sheet; a scheduled job copies both.
 export default function Leaderboard() {
   usePageTitle('Leaderboard');
   const [params, setParams] = useSearchParams();
@@ -70,52 +71,51 @@ export default function Leaderboard() {
       {roundId ? (
         <RoundTable roundId={roundId} kind={kind} round={rounds.find((r) => String(r.id) === roundId)} />
       ) : (
-        <SeasonTable rounds={played.filter((r) => r.has_results)} />
+        <SeasonTable rounds={played} />
       )}
     </section>
   );
 }
 
 function SeasonTable({ rounds }) {
-  const { data: teams, loading, error } = useApi('/api/leaderboard');
+  const { data: people, loading, error } = useApi('/api/leaderboard');
 
   return (
     <>
       <p className="muted">
-        In-person results, ranked by total problems solved, then by total penalty time (minutes). Everyone on a
-        team gets the team's result. Prizes are awarded by draw, not by rank: see{' '}
-        <Link to="/prizes">how prizes work</Link>.
+        Prize-draw tickets so far this season: 10 for each contest attended in person, 6 for each problem your team
+        solves (every member gets them), and 2 for each problem you upsolve. Prizes are drawn from tickets, so every
+        ticket is a chance to win: see <Link to="/prizes">how prizes work</Link>.
       </p>
       <Status loading={loading} error={error} />
-      {teams && teams.length === 0 && <p className="muted">No in-person results yet.</p>}
-      {teams?.length > 0 && (
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="Standings">
+      {people && people.length === 0 && <p className="muted">No tickets yet.</p>}
+      {people?.length > 0 && (
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Tickets">
           <table className="standings">
             <thead>
               <tr>
                 <th className="num">#</th>
                 <th>Name</th>
-                <th className="num">Solved</th>
-                <th className="num">Penalty</th>
+                <th className="num">Tickets</th>
                 {rounds.map((r) => (
-                  <th key={r.id} className="num" title={`Contest ${r.number}: solved (rank)`}>C{r.number}</th>
+                  <th key={r.id} className="num" title={`Tickets from Contest ${r.number}`}>C{r.number}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {teams.map((t) => (
-                <tr key={t.key}>
-                  <td className="num rank">{t.rank}</td>
+              {people.map((p) => (
+                <tr key={p.key}>
+                  <td className="num rank">{p.rank}</td>
                   <td>
-                    <span className="team">{t.name}</span>
+                    <span className="team">{p.name}</span>
+                    {p.school && <span className="school">{p.school}</span>}
                   </td>
-                  <td className="num strong">{t.solved}</td>
-                  <td className="num">{t.penalty}</td>
+                  <td className="num strong">{p.tickets}</td>
                   {rounds.map((r) => {
-                    const result = t.by_round[r.number];
+                    const b = p.by_round[r.number];
                     return (
-                      <td key={r.id} className="num muted" title={result?.team && result.team !== t.name ? `Team ${result.team}` : undefined}>
-                        {result ? <>{result.solved} <small>({result.rank})</small></> : '—'}
+                      <td key={r.id} className="num muted" title={b ? breakdown(b) : undefined}>
+                        {b?.tickets ? b.tickets : '—'}
                       </td>
                     );
                   })}
@@ -127,6 +127,17 @@ function SeasonTable({ rounds }) {
       )}
     </>
   );
+}
+
+// "In person · 5 solved (team Prairie Dogs) · 2 upsolved", shown when hovering a contest's tickets.
+function breakdown(b) {
+  return [
+    b.attended && 'In person',
+    b.solved > 0 && `${b.solved} solved${b.team ? ` (team ${b.team})` : ''}`,
+    b.upsolved > 0 && `${b.upsolved} upsolved`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 function RoundTable({ roundId, kind, round }) {
