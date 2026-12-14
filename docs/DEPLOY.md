@@ -107,7 +107,6 @@ It reads the sheet the same way as anyone with the link, so no Google account se
 
 The sheet is only read, never changed. A link in its "Contest Links" tab is saved for that month's
 contest; an empty cell leaves the saved link alone.
-<<<<<<< HEAD
 
 ## The admin area (/admin)
 
@@ -116,7 +115,9 @@ add students and check people in. Each in-person check-in is worth 10 tickets an
 shows on the leaderboard straight away. No secrets or settings are needed: admins,
 hashed passwords and sign-in sessions all live in the database.
 
-**First admin (once).** On your computer, with `server/.env` pointing at the live
+**First admin.** Migration `010_first_admin.sql` creates Sami's admin account (the password
+was shared privately; change it and the sign-in email under **Account**). To add an admin
+or reset a password from the command line instead: on your computer, with `server/.env` pointing at the live
 database (the same `DATABASE_URL` Vercel uses):
 
 ```bash
@@ -132,5 +133,3 @@ same email resets that admin's password, if someone gets locked out.
 **The Google Sheet is retired** once the first admin exists: `npm run sheet:sync` skips
 itself from then on, so it can never overwrite edits made on the site. Everyone already
 copied from the sheet stays, with their attendance.
-=======
->>>>>>> origin/main

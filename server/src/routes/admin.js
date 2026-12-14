@@ -66,6 +66,23 @@ adminRouter.use(requireAdmin);
 
 adminRouter.get('/me', (req, res) => res.json(req.admin));
 
+// Change your own name or sign-in email.
+adminRouter.patch('/me', async (req, res) => {
+  const name = text(req.body?.name, 'Name', { required: true });
+  const email = text(req.body?.email, 'Email', { required: true })?.toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('That email doesn’t look right.');
+  try {
+    const { rows } = await pool.query(
+      'UPDATE admins SET name = $2, email = $3 WHERE id = $1 RETURNING id, email, name',
+      [req.admin.id, name, email],
+    );
+    res.json(rows[0]);
+  } catch (err) {
+    if (err.code === '23505') fail('Another admin already uses that email.');
+    throw err;
+  }
+});
+
 adminRouter.post('/password', async (req, res) => {
   const { current, next } = req.body ?? {};
   const { rows } = await pool.query('SELECT password_hash FROM admins WHERE id = $1', [req.admin.id]);
