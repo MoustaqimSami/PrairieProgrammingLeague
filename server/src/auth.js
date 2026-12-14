@@ -66,7 +66,7 @@ export async function requireAdmin(req, res, next) {
   const token = readCookie(req, COOKIE);
   if (token) {
     const { rows } = await pool.query(
-      `SELECT a.id, a.email, a.name FROM admin_sessions s JOIN admins a ON a.id = s.admin_id
+      `SELECT a.id, a.email, a.name, a.is_owner FROM admin_sessions s JOIN admins a ON a.id = s.admin_id
        WHERE s.token_hash = $1 AND s.expires_at > now()`,
       [sha256(token)],
     );
@@ -92,4 +92,10 @@ export function readCookie(req, name) {
     if (key === name) return rest.join('=');
   }
   return null;
+}
+
+// Express middleware, after requireAdmin: only owners may continue.
+export function requireOwner(req, res, next) {
+  if (req.admin?.is_owner) return next();
+  res.status(403).json({ error: 'Only an owner can do that.' });
 }

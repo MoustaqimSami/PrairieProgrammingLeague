@@ -8,6 +8,7 @@ import {
   hashPassword,
   passwordProblem,
   requireAdmin,
+  requireOwner,
   startSession,
   verifyPassword,
 } from '../auth.js';
@@ -73,7 +74,7 @@ adminRouter.patch('/me', async (req, res) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('That email doesn’t look right.');
   try {
     const { rows } = await pool.query(
-      'UPDATE admins SET name = $2, email = $3 WHERE id = $1 RETURNING id, email, name',
+      'UPDATE admins SET name = $2, email = $3 WHERE id = $1 RETURNING id, email, name, is_owner',
       [req.admin.id, name, email],
     );
     res.json(rows[0]);
@@ -99,20 +100,20 @@ adminRouter.post('/password', async (req, res) => {
 // ---------- Admins ----------
 
 adminRouter.get('/admins', async (req, res) => {
-  const { rows } = await pool.query('SELECT id, email, name, created_at FROM admins ORDER BY lower(name)');
+  const { rows } = await pool.query('SELECT id, email, name, is_owner, created_at FROM admins ORDER BY is_owner DESC, lower(name)');
   res.json(rows);
 });
 
-// Adds an admin with a random first password, shown once to whoever added them.
-adminRouter.post('/admins', async (req, res) => {
+// Adds an admin with a random first password, shown once to whoever added them. Owners only.
+adminRouter.post('/admins', requireOwner, async (req, res) => {
   const name = text(req.body?.name, 'Name', { required: true });
   const email = text(req.body?.email, 'Email', { required: true })?.toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('That email doesn’t look right.');
   const password = randomBytes(9).toString('base64url');
   try {
     const { rows } = await pool.query(
-      'INSERT INTO admins (email, name, password_hash) VALUES ($1, $2, $3) RETURNING id, email, name',
-      [email, name, await hashPassword(password)],
+      'INSERT INTO admins (email, name, password_hash, is_owner) VALUES ($1, $2, $3, $4) RETURNING id, email, name, is_owner',
+      [email, name, await hashPassword(password), req.body?.is_owner === true],
     );
     res.status(201).json({ ...rows[0], password });
   } catch (err) {
@@ -121,7 +122,7 @@ adminRouter.post('/admins', async (req, res) => {
   }
 });
 
-adminRouter.delete('/admins/:id', async (req, res) => {
+adminRouter.delete('/admins/:id', requireOwner, async (req, res) => {
   if (Number(req.params.id) === req.admin.id) fail('You can’t remove yourself.');
   await pool.query('DELETE FROM admins WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
