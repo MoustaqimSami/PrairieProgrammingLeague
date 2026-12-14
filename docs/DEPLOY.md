@@ -107,6 +107,7 @@ It reads the sheet the same way as anyone with the link, so no Google account se
 
 The sheet is only read, never changed. A link in its "Contest Links" tab is saved for that month's
 contest; an empty cell leaves the saved link alone.
+<<<<<<< HEAD
 
 ## The admin area (/admin)
 
@@ -131,3 +132,5 @@ same email resets that admin's password, if someone gets locked out.
 **The Google Sheet is retired** once the first admin exists: `npm run sheet:sync` skips
 itself from then on, so it can never overwrite edits made on the site. Everyone already
 copied from the sheet stays, with their attendance.
+=======
+>>>>>>> origin/main

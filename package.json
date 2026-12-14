@@ -15,8 +15,12 @@
     "db:seed": "npm run db:seed -w server",
     "scrape": "npm run scrape -w server --",
     "sheet:sync": "npm run sheet:sync -w server",
+<<<<<<< HEAD
     "test": "npm test -w server",
     "admin:create": "npm run admin:create -w server --"
+=======
+    "test": "npm test -w server"
+>>>>>>> origin/main
   },
   "engines": {
     "node": "22.x"
