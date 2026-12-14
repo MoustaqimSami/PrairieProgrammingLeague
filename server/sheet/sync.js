@@ -1,4 +1,5 @@
 // Copies the attendance Google Sheet into the database. Run with: npm run sheet:sync
+// Retired once the admin area is in use (see the check below).
 // The scheduled GitHub job runs this before every scrape, so an edit to the sheet
 // reaches the site on the next run. The sheet is only read, never changed.
 //
@@ -18,6 +19,20 @@ if (!sheetId) {
 }
 
 const { pool } = await import('../src/db/pool.js');
+
+// Once anyone can sign in to the admin area, the site is the source of truth and the
+// sheet would overwrite their edits. So the sync stops for good when the first admin
+// exists. (To import the sheet one last time, run this before `npm run admin:create`.)
+try {
+  const { rows } = await pool.query('SELECT 1 FROM admins LIMIT 1');
+  if (rows.length) {
+    console.log('sheet sync skipped: attendance is managed in the admin area now');
+    await pool.end();
+    process.exit(0);
+  }
+} catch (err) {
+  if (err.code !== '42P01') throw err; // no admins table yet: carry on
+}
 const people = parseAttendance(await readSheetTab(sheetId, ATTENDANCE_TAB));
 const links = parseContestLinks(await readSheetTab(sheetId, LINKS_TAB));
 

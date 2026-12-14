@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { league } from './config.js';
@@ -6,6 +6,8 @@ import Home from './pages/Home.jsx';
 import Schedule from './pages/Schedule.jsx';
 import Leaderboard from './pages/Leaderboard.jsx';
 import NotFound from './pages/NotFound.jsx';
+// The admin pages load only when someone opens /admin, so visitors never download them.
+const AdminApp = lazy(() => import('./admin/AdminApp.jsx'));
 import MarkdownPage from './components/MarkdownPage.jsx';
 import ContactEmail from './components/ContactEmail.jsx';
 import rules from './content/rules.md?raw';
@@ -84,6 +86,14 @@ export default function App() {
               </MarkdownPage>
             }
           />
+          <Route
+            path="/admin/*"
+            element={
+              <Suspense fallback={<p className="muted">Loading…</p>}>
+                <AdminApp />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
@@ -93,7 +103,8 @@ export default function App() {
           <img src="/ppl-emblem-on-dark.svg" alt="" width="48" height="48" />
           <div>
             <p>
-              <strong>{league.name}</strong> · <NavLink to="/links#contact">Contact</NavLink>
+              <strong>{league.name}</strong> · <NavLink to="/links#contact">Contact</NavLink> ·{' '}
+              <NavLink to="/admin">Coaches</NavLink>
             </p>
             <p>Second Saturday of every month, November to April, on Kattis.</p>
           </div>

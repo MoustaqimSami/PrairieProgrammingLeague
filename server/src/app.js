@@ -3,11 +3,13 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { roundsRouter } from './routes/rounds.js';
 import { leaderboardRouter } from './routes/leaderboard.js';
+import { adminRouter } from './routes/admin.js';
 
 export const app = express();
 
 app.use('/api/rounds', roundsRouter);
 app.use('/api/leaderboard', leaderboardRouter);
+app.use('/api/admin', adminRouter);
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 // In production, Express also serves the built React app from client/dist.

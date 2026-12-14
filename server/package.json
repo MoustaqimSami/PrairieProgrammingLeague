@@ -10,7 +10,8 @@
     "scrape": "node --env-file-if-exists=.env scraper/cli.js",
     "sheet:sync": "node --env-file-if-exists=.env sheet/sync.js",
     "scrape:schedule": "node --env-file-if-exists=.env scraper/schedule.js",
-    "test": "node --test"
+    "test": "node --test",
+    "admin:create": "node --env-file-if-exists=.env src/db/createAdmin.js"
   },
   "dependencies": {
     "cheerio": "^1.2.0",
